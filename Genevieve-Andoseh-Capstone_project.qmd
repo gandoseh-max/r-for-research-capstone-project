@@ -1,0 +1,309 @@
+---
+title: "Does Bird Species Identity Affect Egg Dimensions? A Statistical Analysis"
+author: "Genevieve Andoseh"
+format: 
+ html:
+    toc: true
+    toc-location: right
+    toc-title: "On this page"
+    toc-depth: 3
+    smooth-scroll: true
+    code-fold: true
+    code-summary: "Show the code"
+    format-links: false
+ typst:
+    toc: true
+    code-fold: true
+    code-summary: "Show the code"
+date: 2026-12-01
+bibliography: References.bib
+csl: https://raw.githubusercontent.com/citation-style-language/styles/master/apa.csl
+---
+
+# Introduction
+
+It is well known that the female Cuckoo (*Cuculus canorus*), a brood parasite, lays her eggs into the nests of other bird species who become the foster-parents of her offspring. @a3639ca5-b2c0-3da4-b04d-7efbcf1332e9 was one of the first to investigate the dimensions of the cuckoo's egg in relation to its host. According to @a3639ca5-b2c0-3da4-b04d-7efbcf1332e9, the closer the cuckoo's egg resembles the host bird's eggs in dimensions and color pattern, the higher the likelihood that the host will be fooled into caring for the parasitic offspring. In brood parasitism, quantifying egg length and breadth is the essential first step in testing whether host species actually differ in egg dimensions. 
+ 
+To investigate whether species identity significantly influences these morphological dimensions, this report analyzes a dataset from the DAAG package by @maindonald2015daag. The data set consists of 120 cuckoo eggs lain in the nests of six different species of host bird: Meadow Pipit, Tree Pipit, Hedge Sparrow, Robin, Pied Wagtail, and Wren. Each record in the dataset captures the length (in millimeters), breadth (in millimeters), and species of the host egg.
+
+# Questions
+
+Is there a difference in egg length and breadth across bird species?
+
+For this project, the main goal is to check if there is any difference in the egg dimensions laid by the six bird species.By conducting exploratory data analysis (EDA) and inferential statistics, we will test whether there is a statistically significant difference in the length and breadth of eggs across the bird species.
+
+![Cuckoo egg. Photo by Sara Nichole, available at [https://images.pexels.com/photos/37622889/pexels-photo-37622889.jpeg](https://images.pexels.com/photos/37622889/pexels-photo-37622889.jpeg)](https://images.pexels.com/photos/37622889/pexels-photo-37622889.jpeg){#fig-cuckoo-egg width=50%}
+
+![Examples of the host bird species studied: Meadow pipit (left) and Tree Pipit (right). Source: https://live.staticflickr.com/65535/52322164905_7635c7d0fe_b.jpg](https://live.staticflickr.com/65535/52322164905_7635c7d0fe_b.jpg){#fig-bird-species width=50%}
+
+# Data
+
+Let’s start by loading the necessary packages and data to be used in this project.
+
+```{r}
+#| label: Loading packages and theme setting
+#| message: false
+#| warning: false
+
+library(pacman)
+p_load(readr, dplyr, ggplot2, ggthemes, ggtext, tidyr, skimr)
+
+my_theme <- theme_clean() +
+  theme(
+    plot.title = element_markdown(hjust = .5, size = 13, face = "plain"),
+      plot.subtitle = element_text(size = 10, color = "grey30"),
+    legend.title = element_text(size = 9),
+    legend.background = element_blank()
+  )
+
+theme_set(my_theme)
+
+options(ggplot2.discrete.fill = scale_fill_viridis_d)
+options(ggplot2.discrete.colour = scale_color_viridis_d)
+
+update_geom_defaults("point", list(size = 2, alpha = 0.7, color = "steelblue"))
+update_geom_defaults("boxplot", list(alpha = 0.7, outlier.shape = NA, width = 0.55))
+```
+
+The data is available <a href="https://raw.githubusercontent.com/xrander/bootcamp-test/master/data/cuckoo.csv" target="_blank">here</a>.
+
+```{r}
+#| label: Raw Data Import 
+
+cuckoo_eggs_raw <- read_csv (file = 
+"https://raw.githubusercontent.com/xrander/bootcamp-test/master/data/cuckoo.csv"
+, show_col_types = FALSE) 
+```
+
+```{r}
+#| label: tbl-eggs-data
+#| tbl-cap: "Initial preview of the Cuckoos eggs dataset"
+
+cuckoo_eggs_raw |> 
+  head()
+```
+
+# Exploratory Data Analysis
+
+Let’s see what the data tells us.
+
+```{r}
+#| label: Data Structure
+str(cuckoo_eggs_raw)
+```
+
+The variable `species` which is currently a character should be converted to factor type as it is categorical.
+
+```{r}
+#| label: Data-type-conversion
+cuckoo_eggs_tbl <- cuckoo_eggs_raw |> 
+  mutate(
+    across(species, as.factor) )
+```
+
+```{r}
+#| label: tbl-data-type
+#| tbl-cap: "Preview of the converted data type for species"
+
+cuckoo_eggs_tbl |> 
+  head()
+```
+
+Before entering deep into the data exploration, we first look at a global summary of all 120 eggs combined, irrespective of species. As shown in @tbl-global-summary, the dataset contains 120 complete observations with no missing values. The average egg length across all species is 22.45 mm, and the average breadth is 16.55 mm. 
+
+```{r}
+#| label: tbl-global-summary
+#| tbl-cap: "Global summary of the Cuckoo egg dataset"
+
+cuckoo_eggs_tbl |> 
+  skim()
+```
+
+While the global summary provides a baseline, it obscures the differences between the bird species. To answer our research question, we must calculate the descriptive statistics (sample size, mean, standard deviation, and median) for each species individually. The @tbl-species-summary below summarizes these metrics, ordered from the longest average egg to the shortest.
+
+```{r}
+#| label: tbl-species-summary
+#| tbl-cap: "Descriptive statistics for egg length and breadth by species"
+
+species_summary <- cuckoo_eggs_tbl |>
+  group_by(species) |>
+  summarise(
+    n = n(),
+    mean_length = round(mean(length), 2),
+    sd_length = round(sd(length), 2),
+    median_length = round(median(length), 2),
+    mean_breadth = round(mean(breadth), 2),
+    sd_breadth = round(sd(breadth), 2),
+    median_breadth = round(median(breadth), 2),
+    .groups = "drop"
+  ) |>
+  arrange(desc(mean_length))
+
+  knitr::kable(species_summary)
+```
+
+# Visualizations 
+
+Let’s get a sense of the egg dimension distributions. How length and breadth are distributed per species across the entire dataset is presented in @fig-density.
+
+```{r}
+#| label: fig-density
+#| fig-cap: "Density distributions of egg length and breadth by species to assess normality."
+
+cuckoo_eggs_tbl |> 
+  select(species, length, breadth) |> 
+  pivot_longer(cols = c(breadth, length), names_to = "dimension", values_to = "value") |>
+  ggplot(aes(x = value)) +
+  geom_density(fill = "steelblue", alpha = 0.4) +
+  facet_grid(species ~ dimension, scales = "free") +
+  scale_x_continuous(
+    breaks = scales::pretty_breaks(n = 4),
+    labels = scales::number_format(accuracy = 0.1)
+  ) +
+  labs(
+    x = "Measurement (mm)",
+    y = "Density",
+    title = "Normality Check: Distribution of Egg Dimensions"
+  ) +
+  theme(
+    strip.text.y.right = element_text(angle = 0, hjust = 0),
+    plot.margin = margin(t = 5.5, r = 35, b = 5.5, l = 5.5)
+  )
+
+```
+
+@fig-density displays the density distributions for both dimensions by species. The curves generally follow a bell shape, satisfying the assumption of normality
+
+To examine how breadth and length vary between species, @fig-boxplot-breadth and @fig-boxplot-length display their respective distributions.
+
+```{r}
+#| label: fig-boxplot-breadth
+#| fig-cap: "Comparison of egg breadth across species."
+
+n_lab_breadth <- cuckoo_eggs_tbl |>
+  group_by(species) |>
+  summarise(n = n(), max_breadth = max(breadth))
+
+breadth_plot <- cuckoo_eggs_tbl |> 
+  ggplot(aes(x = reorder(species, breadth, FUN = median), y = breadth)) +
+  geom_boxplot() +
+  geom_jitter(width = 0.1) +
+  geom_text(data = n_lab_breadth, aes(x = species, y = max_breadth + 0.3, label = paste0("n=", n)), inherit.aes = FALSE) +
+  labs(
+    x = "Species", 
+    y = "Breadth (mm)", 
+    title = "Egg breadth distribution by bird species", 
+    subtitle = "Breadth varies across species, with the Wren laying the narrowest eggs.")
+
+breadth_plot
+```
+
+
+```{r}
+#| label: fig-boxplot-length
+#| fig-cap: "Comparison of egg length across species."
+
+n_lab_length <- cuckoo_eggs_tbl |>
+  group_by(species) |>
+  summarise(n = n(), max_length = max(length))
+
+length_plot <- cuckoo_eggs_tbl |> 
+  ggplot(aes(x = reorder(species, length, FUN = median), y = length)) +
+  geom_boxplot() +
+  geom_jitter(width = 0.1) +
+  geom_text(data = n_lab_length, aes(x = species, y = max_length + 0.3, label = paste0("n=", n)), inherit.aes = FALSE) +
+  labs(
+    x = "Species", 
+    y = "Length (mm)", 
+    title = "Egg length distribution by bird species", 
+    subtitle= "Length varies across species, with the Wren laying the shortest eggs.")
+
+length_plot
+```
+
+@fig-boxplot-breadth and @fig-boxplot-length show there is a marked visual difference between the species. The Wren lays visibly smaller eggs in both breadth and length, while the Hedge Sparrow and Tree Pipit lay the largest. This will be formally tested.
+
+Before we formally test for differences between species, we must investigate if length and breadth scale together, and whether this relationship differs by species. @fig-scatter-corr displays the correlation for each species individually.
+
+```{r}
+#| label: fig-scatter-corr
+#| fig-cap: "Correlation between egg length and breadth by species."
+
+cor_labels <- cuckoo_eggs_tbl |> 
+  group_by(species) |> 
+  summarise(
+    r = cor(breadth, length, use = "complete.obs"),
+    label = paste0("r = ", round(r, 2))
+  )
+
+cuckoo_eggs_tbl |> 
+  ggplot(aes(x = breadth, y = length)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE, color = "black", linewidth = 0.8) +
+  facet_wrap(~ species, scales = "free") +
+  geom_text(
+    data = cor_labels, 
+    aes(label = label), 
+    x = -Inf, y = Inf,        
+    hjust = -0.2, vjust = 1.5,
+    size = 3.5, fontface = "bold",
+    color = "black"
+  ) +
+  scale_x_continuous(labels = scales::number_format(accuracy = 0.1)) +
+  scale_y_continuous(labels = scales::number_format(accuracy = 0.1)) +
+  labs(x = "Breadth (mm)", y = "Length (mm)", title = "Relationship between Egg Length and Breadth")
+```
+
+@fig-scatter-corr reveals a clear positive relationship between egg length and breadth across all six species: as eggs get wider, they generally get longer. However, the strength of this relationship varies significantly by species. The Hedge Sparrow (r = 0.72) and the Wren (r = 0.76) display strong, tight correlations, indicating that their egg dimensions are highly predictable and proportionate. In contrast, the Pied Wagtail (r = 0.17) and the Meadow Pipit (r = 0.24) show much weaker relationships, suggesting that their egg breadth and length vary more independently. This indicates that species identity also determines how consistently the egg breadth and length grow together. 
+
+# Inferential Statistics 
+
+## Effect of Species on Egg breadth and length 
+
+To test the observed differences, we formulate our hypotheses for both breadth and length
+
+For Egg Breadth:
+
+Null Hypothesis (H0): There is no significant difference in the mean breadth of eggs laid by the six bird species.
+
+Alternative Hypothesis (HA): At least one bird species has a significantly different mean egg breadth.
+
+For Egg Length:
+
+Null Hypothesis (H0): There is no significant difference in the mean length of eggs laid by the six bird species.
+
+Alternative Hypothesis (HA): At least one bird species has a significantly different mean egg length.
+
+ 
+Visual inspection of @fig-density suggests that the normality assumption is reasonably met, and comparing six species simultaneously rather than just two makes a One-Way ANOVA an appropriate choice for addressing the research question.
+
+A significance level (α) of 0.05 was used for all tests.
+
+```{r}
+#| label: anova-tests
+
+breadth_model <- aov(breadth ~ species, data = cuckoo_eggs_tbl)
+summary(breadth_model)
+
+length_model <- aov(length ~ species, data = cuckoo_eggs_tbl)
+summary(length_model)
+```
+
+The One-Way ANOVAs revealed a highly significant effect of species on both egg breadth (F(5, 114) = 10.88, p<0.001) and egg length (F(5, 114) = 10.45,p<0.001). This indicates that at least one bird species lays eggs of a significantly different size.
+
+To determine exactly which species differed, we conducted a Tukey's Honest Significant Difference (HSD) test. 
+
+```{r}
+#| label: Tukey-HSD-test
+TukeyHSD(breadth_model)
+
+TukeyHSD(length_model)
+```
+
+The results indicated that the significant differences in both dimensions are primarily driven by the Wren. The Wren lays eggs that are significantly narrower and shorter than all other five species (all p-values < 0.01). Among the other species, there were largely no significant differences, with the exception of a few minor variations in length (e.g., Meadow Pipits lay slightly shorter eggs than Hedge Sparrows (p=0.042) and Tree Pipits (p=0.048)).
+
+# Conclusion
+
+The analysis reveals that bird species identity significantly determines egg dimensions (breadth and length), with the Wren being distinctly smaller and most species maintaining a consistent egg shape.
+
+
